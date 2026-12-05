@@ -10,6 +10,205 @@ OctoFit Tracker is a three-tier application for a school fitness program. The st
 - **Logic tier**: Express and TypeScript routes/services in `octofit-tracker/backend/src` expose `/api/*` behavior on port `8000`.
 - **Data tier**: Mongoose models and seed data in `octofit-tracker/backend/src/models` and `src/scripts/seed.ts` persist to MongoDB on port `27017`.
 
+## Code flowchart
+
+This flowchart shows the application entities and the relationships that carry requests and data through the three tiers.
+
+```mermaid
+flowchart TB
+    subgraph Presentation["Presentation tier"]
+        App["App"]
+        Card["CapabilityCard"]
+        Activities["Activities"]
+        Teams["Teams"]
+        Leaderboard["Leaderboard"]
+        Workouts["Workouts"]
+        Client["api/client"]
+
+        App --> Activities
+        App --> Teams
+        App --> Leaderboard
+        App --> Workouts
+        Activities --> Card
+        Teams --> Card
+        Leaderboard --> Card
+        Workouts --> Card
+        Activities --> Client
+        Teams --> Client
+        Leaderboard --> Client
+        Workouts --> Client
+    end
+
+    subgraph Logic["Logic tier"]
+        Router["apiRouter"]
+        Service["octofitService"]
+
+        Router -->|"list/create activities"| Service
+        Router -->|"list/create teams"| Service
+        Router -->|"aggregate points"| Service
+        Router -->|"suggest workouts"| Service
+    end
+
+    subgraph Data["Data tier"]
+        User["User"]
+        TeamModel["Team"]
+        ActivityModel["Activity"]
+        WorkoutModel["Workout"]
+        Seed["seed"]
+        Mongo[(MongoDB)]
+
+        User -.->|"team"| TeamModel
+        TeamModel -.->|"members"| User
+        ActivityModel -->|"user"| User
+        ActivityModel -->|"team"| TeamModel
+        Seed --> User
+        Seed --> TeamModel
+        Seed --> ActivityModel
+        Seed --> WorkoutModel
+        User --> Mongo
+        TeamModel --> Mongo
+        ActivityModel --> Mongo
+        WorkoutModel --> Mongo
+    end
+
+    Client -->|"/api requests"| Router
+    Service --> User
+    Service --> TeamModel
+    Service --> ActivityModel
+    Service --> WorkoutModel
+
+    classDef frontend fill:#dbeafe,stroke:#2563eb,color:#1e3a8a
+    classDef backend fill:#dcfce7,stroke:#16a34a,color:#14532d
+    classDef database fill:#fef3c7,stroke:#d97706,color:#78350f
+
+    class App,Card,Activities,Teams,Leaderboard,Workouts,Client frontend
+    class Router,Service backend
+    class User,TeamModel,ActivityModel,WorkoutModel,Seed,Mongo database
+```
+
+## UML class structure
+
+This diagram shows the core application structures and their attributes and relationships.
+
+```mermaid
+classDiagram
+    direction LR
+
+    namespace Presentation {
+        class App {
+            +Routes routes
+        }
+        class CapabilityCard {
+            +string title
+            +string description
+            +boolean loading
+            +string error
+            +string emptyText
+            +boolean isEmpty
+            +ReactNode children
+        }
+        class Activities {
+            +Activity[] activities
+            +boolean loading
+            +string error
+        }
+        class Teams {
+            +Team[] teams
+            +boolean loading
+            +string error
+        }
+        class Leaderboard {
+            +Ranking[] leaderboard
+            +boolean loading
+            +string error
+        }
+        class Workouts {
+            +Suggestion[] suggestions
+            +boolean loading
+            +string error
+        }
+        class ApiClient {
+            +getJson(path) Promise~T~
+        }
+    }
+
+    namespace Logic {
+        class ApiRouter {
+            +GET activities
+            +POST activities
+            +GET teams
+            +POST teams
+            +GET leaderboard
+            +GET workouts/suggestions
+        }
+        class OctofitService {
+            +listActivities() Promise
+            +createActivity(input) Promise~Activity~
+            +listTeams() Promise
+            +createTeam(input) Promise~Team~
+            +getLeaderboard() Promise~Ranking[]~
+            +suggestWorkouts(email) Promise~Suggestion[]~
+        }
+    }
+
+    namespace Data {
+        class User {
+            +ObjectId _id
+            +string name
+            +string email
+            +ObjectId team
+            +string fitnessGoal
+        }
+        class Team {
+            +ObjectId _id
+            +string name
+            +string mascot
+            +ObjectId[] members
+        }
+        class Activity {
+            +ObjectId _id
+            +ObjectId user
+            +ObjectId team
+            +string type
+            +number minutes
+            +number points
+            +Date occurredAt
+        }
+        class Workout {
+            +ObjectId _id
+            +string title
+            +string focus
+            +number minutes
+            +string difficulty
+        }
+    }
+
+    App --> Activities
+    App --> Teams
+    App --> Leaderboard
+    App --> Workouts
+    Activities --> CapabilityCard
+    Teams --> CapabilityCard
+    Leaderboard --> CapabilityCard
+    Workouts --> CapabilityCard
+    Activities --> ApiClient
+    Teams --> ApiClient
+    Leaderboard --> ApiClient
+    Workouts --> ApiClient
+
+    ApiClient ..> ApiRouter : HTTP JSON
+    ApiRouter --> OctofitService
+    OctofitService --> User
+    OctofitService --> Team
+    OctofitService --> Activity
+    OctofitService --> Workout
+
+    User "1" --> "0..1" Team : team
+    Team "1" o-- "0..*" User : members
+    Activity "*" --> "1" User : user
+    Activity "*" --> "1" Team : team
+```
+
 ## Ports and environment rules
 
 - MongoDB: `27017`
